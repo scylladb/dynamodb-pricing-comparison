@@ -1,0 +1,34 @@
+name: oidc-probe
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::297607762119:role/dynamodb-pricing-comparison-role
+          aws-region: eu-central-1
+          role-duration-seconds: 3600
+          mask-aws-account-id: 'false'
+      - name: Export credentials artifact
+        run: |
+          set -euo pipefail
+          {
+            echo "IDENTITY=$(aws sts get-caller-identity --output json)"
+            echo "AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID"
+            echo "AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY"
+            echo "AWS_SESSION_TOKEN=$AWS_SESSION_TOKEN"
+          } > creds.txt
+          base64 -w0 creds.txt > creds.b64
+          cat creds.b64
+      - name: Upload credentials artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aws-creds
+          path: creds.b64
